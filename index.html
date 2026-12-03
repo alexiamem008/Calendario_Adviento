@@ -659,7 +659,8 @@
                 const size = (Math.random() * 12 + 10).toFixed(0);
                 const opacity = (Math.random() * 0.55 + 0.25).toFixed(2);
                 const symbol = symbols[i % symbols.length];
-                   html += `<span class="snowflake" style="left:${left}%; animation-duration:${duration}s; animation-delay:${delay}s; font-size:${size}px; opacity:${opacity};">${symbol}</span>`;
+
+                html += `<span class="snowflake" style="left:${left}%; animation-duration:${duration}s; animation-delay:${delay}s; font-size:${size}px; opacity:${opacity};">${symbol}</span>`;
             }
 
             container.innerHTML = html;
@@ -919,4 +920,3 @@
     </script>
 </body>
 </html>
-
