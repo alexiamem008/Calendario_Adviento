@@ -659,4 +659,264 @@
                 const size = (Math.random() * 12 + 10).toFixed(0);
                 const opacity = (Math.random() * 0.55 + 0.25).toFixed(2);
                 const symbol = symbols[i % symbols.length];
+                   html += `<span class="snowflake" style="left:${left}%; animation-duration:${duration}s; animation-delay:${delay}s; font-size:${size}px; opacity:${opacity};">${symbol}</span>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        /**
+         * Actualiza la fecha actual y el contador de sellos abiertos en la cabecera
+         */
+        function updateHeaderStatus() {
+            const dateDisplayEl = document.getElementById('current-date-display');
+            const openedCounterEl = document.getElementById('opened-counter');
+            const openedDays = getOpenedDays();
+
+            const now = new Date();
+            const monthsEs = [
+                'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+            ];
+            const formattedDate = `Hoy es ${now.getDate()} de ${monthsEs[now.getMonth()]} de ${now.getFullYear()}`;
+
+            if (dateDisplayEl) {
+                dateDisplayEl.textContent = formattedDate;
+            }
+            if (openedCounterEl) {
+                openedCounterEl.textContent = `${openedDays.length} de 24 sellos abiertos`;
+            }
+        }
+
+        /**
+         * Renderiza los 24 sellos postales navideños en la cuadrícula
+         */
+        function renderCalendar() {
+            const gridEl = document.getElementById('calendar-grid');
+            if (!gridEl) return;
+
+            const openedDays = getOpenedDays();
+            const themes = ['theme-red', 'theme-green', 'theme-cream'];
+            gridEl.innerHTML = '';
+
+            ADVENT_MESSAGES.forEach((item, index) => {
+                const unlocked = isDayUnlocked(item.day);
+                const isOpened = openedDays.includes(item.day);
+                const themeClass = themes[index % themes.length];
+                const dayFormatted = String(item.day).padStart(2, '0');
+
+                const wrapper = document.createElement('div');
+                wrapper.className = `stamp-wrapper ${themeClass}`;
+                wrapper.id = `stamp-wrapper-${item.day}`;
+
+                let statusBadgeText = `🔒 Dic ${dayFormatted}`;
+                if (isOpened) {
+                    statusBadgeText = '❤️ Leído';
+                } else if (unlocked) {
+                    statusBadgeText = '★ Abrir';
+                }
+
+                wrapper.innerHTML = `
+                    <div class="postage-stamp ${!unlocked ? 'stamp-locked' : ''} aspect-[4/5]"
+                         data-day="${item.day}"
+                         role="button"
+                         tabindex="0"
+                         aria-label="Sello del día ${item.day} de diciembre">
+                       
+                        <div class="stamp-inner">
+                            <!-- Matasellos circular decorativo -->
+                            <svg class="postmark w-16 h-16 -top-2 -right-2 text-current" viewBox="0 0 80 80" fill="none">
+                                <circle cx="40" cy="40" r="26" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>
+                                <circle cx="40" cy="40" r="20" stroke="currentColor" stroke-width="1"/>
+                                <path d="M5 35Q20 30 35 35T65 35" stroke="currentColor" stroke-width="1.5"/>
+                                <path d="M5 43Q20 38 35 43T65 43" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+
+                            <!-- Fila superior: Número del día (01..24) y DICIEMBRE -->
+                            <div class="flex items-start justify-between z-10">
+                                <span class="stamp-badge font-navidad-titulo text-xl sm:text-2xl font-bold px-2.5 py-0.5 rounded shadow-sm leading-none">
+                                    ${dayFormatted}
+                                </span>
+                                <span class="text-[10px] sm:text-xs font-serif-elegante font-bold uppercase tracking-wider opacity-80">
+                                    DICIEMBRE
+                                </span>
+                            </div>
+
+                            <!-- Centro: Ilustración navideña SVG -->
+                            <div class="my-auto flex flex-col items-center justify-center py-1 transition-transform duration-300">
+                                ${SVG_ICONS[item.icono] || SVG_ICONS.tree}
+                            </div>
+
+                            <!-- Pie del sello: Correo Navideño y estado -->
+                            <div class="flex items-center justify-between border-t border-current/20 pt-1.5 text-[10px] font-bold tracking-wider uppercase opacity-85">
+                                <span>Correo Navideño</span>
+                                <span>${statusBadgeText}</span>
+                            </div>
+
+                            <!-- Sello de "Abierto" si ya lo leyó -->
+                            ${isOpened ? '<div class="opened-seal">Abierto ❤️</div>' : ''}
+                        </div>
+                    </div>
+                `;
+
+                const stampCard = wrapper.querySelector('.postage-stamp');
+                stampCard.addEventListener('click', () => handleStampClick(item.day));
+                stampCard.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleStampClick(item.day);
+                    }
+                });
+
+                gridEl.appendChild(wrapper);
+            });
+
+            updateHeaderStatus();
+        }
+
+        /**
+         * Maneja el clic en cada sello postal
+         */
+        function handleStampClick(dayNumber) {
+            const wrapper = document.getElementById(`stamp-wrapper-${dayNumber}`);
+
+            if (!isDayUnlocked(dayNumber)) {
+                if (wrapper) {
+                    wrapper.classList.remove('shake-animation');
+                    void wrapper.offsetWidth; // Reinicia animación CSS
+                    wrapper.classList.add('shake-animation');
+                }
+                showRomanticToast(`¡Aún no! Este sello se abre el ${dayNumber} de diciembre ❤️`);
+                return;
+            }
+
+            const openedDays = getOpenedDays();
+            if (!openedDays.includes(dayNumber)) {
+                openedDays.push(dayNumber);
+                saveOpenedDays(openedDays);
+                renderCalendar();
+            }
+
+            openLetterModal(dayNumber);
+        }
+
+        /**
+         * Muestra una notificación amigable en la parte inferior
+         */
+        function showRomanticToast(message) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            container.innerHTML = `
+                <div class="toast-enter bg-red-900/95 text-amber-50 border-2 border-amber-300/60 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 backdrop-blur-md">
+                    <span class="text-xl shrink-0">💌</span>
+                    <p class="text-sm sm:text-base font-medium leading-snug">${message}</p>
+                </div>
+            `;
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                container.innerHTML = '';
+            }, 3400);
+        }
+
+        /**
+         * Abre la modal con la carta romántica del día seleccionado
+         */
+        function openLetterModal(dayNumber) {
+            const data = ADVENT_MESSAGES.find(m => m.day === dayNumber);
+            const modalEl = document.getElementById('letter-modal');
+            const modalCardEl = document.getElementById('modal-card');
+            if (!data || !modalEl || !modalCardEl) return;
+
+            document.getElementById('modal-day-title').textContent = `Día ${data.day} de Diciembre`;
+            document.getElementById('modal-subtitle').textContent = data.titulo;
+            document.getElementById('modal-message').textContent = data.mensaje;
+            document.getElementById('modal-coupon-text').textContent = data.detalle;
+            document.getElementById('modal-stamp-icon').innerHTML = SVG_ICONS[data.icono] || SVG_ICONS.heart;
+
+            modalEl.classList.remove('hidden');
+            modalEl.classList.add('flex');
+
+            requestAnimationFrame(() => {
+                modalCardEl.classList.remove('scale-95', 'opacity-0');
+                modalCardEl.classList.add('scale-100', 'opacity-100');
+            });
+        }
+
+        /**
+         * Cierra la modal de carta
+         */
+        function closeLetterModal() {
+            const modalEl = document.getElementById('letter-modal');
+            const modalCardEl = document.getElementById('modal-card');
+            if (!modalEl || !modalCardEl) return;
+
+            modalCardEl.classList.remove('scale-100', 'opacity-100');
+            modalCardEl.classList.add('scale-95', 'opacity-0');
+
+            setTimeout(() => {
+                modalEl.classList.add('hidden');
+                modalEl.classList.remove('flex');
+            }, 200);
+        }
+
+        /**
+         * Alterna el modo vista previa para probar todos los mensajes antes de diciembre
+         */
+        function togglePreviewMode() {
+            previewMode = !previewMode;
+            const dot = document.getElementById('preview-dot');
+            const label = document.getElementById('preview-label');
+
+            if (previewMode) {
+                dot.classList.remove('bg-emerald-400');
+                dot.classList.add('bg-amber-400', 'animate-ping');
+                label.textContent = 'Modo vista previa';
+                showRomanticToast('Modo vista previa activado: ya puedes probar cualquier día ✨');
+            } else {
+                dot.classList.remove('bg-amber-400', 'animate-ping');
+                dot.classList.add('bg-emerald-400');
+                label.textContent = 'Bloqueo activo';
+                showRomanticToast('Bloqueo por fecha real restaurado 🔒');
+            }
+
+            renderCalendar();
+        }
+
+        /**
+         * Inicialización segura cuando el DOM está completamente listo
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            createSnowflakes();
+            renderCalendar();
+
+            const previewBtn = document.getElementById('preview-toggle-btn');
+            if (previewBtn) {
+                previewBtn.addEventListener('click', togglePreviewMode);
+            }
+
+            const closeBtn = document.getElementById('close-modal-btn');
+            if (closeBtn) {
+                closeBtn.addEventListener('click', closeLetterModal);
+            }
+
+            const modalEl = document.getElementById('letter-modal');
+            if (modalEl) {
+                modalEl.addEventListener('click', (event) => {
+                    if (event.target === modalEl) {
+                        closeLetterModal();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modalEl && !modalEl.classList.contains('hidden')) {
+                    closeLetterModal();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
 
